@@ -59,7 +59,9 @@ and match sounds and rhythms.
 - Collapsible Browser that reduces the plug-in width while preserving the
   normal pad and Sequencer dimensions, with a persistent show/hide preference.
 - Case-insensitive filename filtering shared across every Browser tab.
-- Resizable interface from 75% to 200%, remembered between sessions.
+- Resizable interface from 75% to 300%. Click the logo for the compact
+  **GUI Zoom** menu; each DAW instance remembers its own zoom, while
+  **Set as Default** explicitly chooses the starting zoom for new instances.
 
 ## Installation
 
@@ -105,6 +107,13 @@ you want portable paths and settings to continue working.
 6. Open **Sequencer**, left-click steps to add them and start the host transport.
 7. Click SV-Drummer's Play button to enable sequencer playback.
 8. Save the result as a Kit, Pattern, Pattern Set or Project as required.
+
+Click the SV-Drummer logo to open or close the compact **GUI Zoom** menu. Choose
+75% to 300% in 25% steps, or resize the window freely within the same range.
+The host stores the current size with that plug-in instance, independently of
+Kit, Pattern, Pattern Set and Project files. Select **Set as Default** to write
+the current zoom to `Settings/SV-Drummer.ini` for newly created instances;
+ordinary resizing does not change that default.
 
 ## Browser
 
@@ -224,10 +233,11 @@ its 500 ms knob midpoint gives short drum decays much more physical travel. It
 moves continuously through the lowest part of the range without a zero-to-one
 millisecond step.
 
-Enable the blue **PAD AUTO-FOCUS** LED beside the view tabs to make direct MIDI
-or pad hits select the corresponding Pad Settings page. It never switches the
-visible tab and ignores sequencer-triggered hits. Disable it to retain manual
-pad selection. This preference is stored in the portable settings.
+Enable the amber **PAD AUTO-FOCUS** LED beside the view tabs to make direct MIDI
+or pad hits select the corresponding Pad Settings page and Sequencer lane. It
+never switches the visible tab and ignores sequencer-triggered hits. Disable it
+to retain manual pad selection. This preference is stored in the portable
+settings.
 
 Use the blue **ENV/MOD** selector LEDs in the section heading to switch to the
 advanced modulation page. The MOD settings are for introducing a more human
@@ -288,6 +298,8 @@ route any bus to a mixer track or hardware output pair.
 - Select a pad, lane or **LANE #** to edit that lane's controls.
 - **DIV** sets the selected lane's timing division.
 - **LOOP** sets how many lane steps repeat independently inside the Pattern.
+- Hold **Shift** while scrolling any knob or fader for fine adjustment. On
+  **LOOP**, every Shift+wheel movement changes the length by exactly one step.
 - **NUDGE** moves only the selected lane left or right by one step.
 - **PAD VOL**, **PAD PAN**, **PAD TUNE** and **PAD MODE** follow the selected pad.
 - **Trigger** lets a sequencer step launch the sample normally.
@@ -298,7 +310,8 @@ Editing the grid:
 
 - Left-click or left-drag to add steps.
 - Right-click or right-drag to delete steps.
-- Scroll over an active step to change its velocity.
+- Scroll over an active step to change its velocity in increments of five, or
+  hold **Shift** while scrolling to change it one velocity unit at a time.
 - Right-click a pad-lane header for Copy, Paste, Random, Clear and Undo. A lane
   containing steps also provides **Export Lane as MIDI**.
 - Double-click Play/Stop to stop the sequencer and immediately silence all

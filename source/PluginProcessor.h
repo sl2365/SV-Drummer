@@ -381,7 +381,7 @@ public:
     juce::Result savePortableSettingsNow();
     int getEditorZoomPercent() const noexcept;
     void setEditorZoomPercent (int zoomPercent) noexcept;
-    juce::Result saveEditorZoomNow();
+    juce::Result saveEditorZoomAsDefault();
     bool hasUnsavedPortableChanges() const noexcept;
 
     static bool isSupportedAudioFile (const juce::File& file);
@@ -800,6 +800,7 @@ private:
         static_cast<int> (BrowserMode::samples)
     };
     std::atomic<int> editorZoomPercent { 100 };
+    std::atomic<int> defaultEditorZoomPercent { 100 };
     std::atomic<bool> portableSettingsDirty { false };
     std::atomic<bool> restoringHostState { false };
     std::atomic<bool> noteNamesChangedPending { false };

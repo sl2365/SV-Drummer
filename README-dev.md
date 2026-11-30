@@ -1,4 +1,4 @@
-# SV-Drummer v1.20.2
+# SV-Drummer v1.20.5
 
 Native Windows x64 VST3 drum sample player and host-synchronised sequencer.
 
@@ -383,6 +383,26 @@ folder continue using it without moving or converting any files. New installs
 create `SV-Drummer_Data`, and when both names exist the product-named folder is
 used consistently by the plug-in and build script.
 
+Version 1.20.3 adds Shift+mouse-wheel fine adjustment to every knob and fader.
+The Sequencer LOOP control therefore moves by exactly one lane step, active
+step velocity moves by one MIDI unit, and pad-wheel Volume uses 0.1 dB changes
+while Shift is held. PAD AUTO-FOCUS now also selects the matching Sequencer
+lane and refreshes its pad-dependent controls without changing the visible tab.
+
+Version 1.20.4 adds the compact logo-operated GUI Zoom menu used by Transform
+v1.43.25. It provides 75%-300% choices in 25% steps, a 75-pixel minimum popup
+width and 19-pixel rows at 100% zoom. The transparent hand-cursor hit area is
+limited to the logo's actual fitted bounds; a second click or focus loss closes
+the popup. Current zoom is stored in each DAW plug-in instance and is not part
+of Kits, Patterns, Pattern Sets or Projects. Only **Set as Default**, placed
+beneath the menu separator, updates the portable default zoom used by new
+instances; ordinary resizing and other settings writes preserve that default.
+
+Version 1.20.5 removes the Visual Studio C4459 warning in the compact popup
+renderer. The GUI Zoom heading retains its existing bright colour, while the
+percentage choices and **Set as Default** now use the darker shared knob-value
+colour used by the parameter readouts.
+
 Version 0.9.12 makes the sequencer LANE indicator mouse-wheel selectable,
 brightens the relevant idle button borders and hover states, and adds distinct
 Save As actions for Kits, Patterns, Pattern Sets and Projects. Normal Save now
@@ -401,7 +421,7 @@ lanes and every non-soloed lane are darkened whenever Solo is active.
 - Manufacturer code: `sl23`
 - Plug-in code: `svd1`
 - Bundle ID: `com.sl23.svdrummer`
-- Version: `1.20.2`
+- Version: `1.20.5`
 
 ## Current features
 
@@ -422,8 +442,9 @@ lanes and every non-soloed lane are darkened whenever Solo is active.
   to MAIN and has a visible OUTPUT selector in the Pad Settings title row.
 - Per-pad amplitude envelope with Attack, Decay, Sustain and Release, plus
   independent bipolar curves for Attack, Decay and Release.
-- Optional saved PAD AUTO-FOCUS for direct MIDI and interface pad hits without
-  automatic tab switching or sequencer-triggered selection changes.
+- Optional saved PAD AUTO-FOCUS for direct MIDI and interface pad hits, updating
+  both Pad Settings and the selected Sequencer lane without automatic tab
+  switching or sequencer-triggered selection changes.
 - Switchable ENV/MOD control page with per-pad Velocity and Random depths for
   Pitch Semitones, Pitch Cents and Filter Cutoff.
 - Switchable per-pad multimode filter with LPF, BPF, HPF, Notch, Comb, Formant
@@ -454,8 +475,8 @@ lanes and every non-soloed lane are darkened whenever Solo is active.
 - Right-click an audio file in the Browser tree to preview it immediately.
 - Portable settings under `dist\SV-Drummer_Data\Settings`, with legacy
   `dist\Data\Settings` support.
-- Portable GUI zoom restored from the active portable folder's
-  `Settings\SV-Drummer.ini` and saved when the editor closes.
+- Per-instance GUI zoom restored by the DAW, with an explicit portable default
+  in `Settings\SV-Drummer.ini` selected only through **Set as Default**.
 - Portable Samples, Kits, Patterns and Projects folders.
 - Icon tabs for Samples, Kits, Patterns and Projects, plus one shared Browser
   Refresh button.
@@ -468,7 +489,10 @@ lanes and every non-soloed lane are darkened whenever Solo is active.
 - Saved amber Pattern-chain enable LED in the lane header; disabling the chain
   preserves its cells while allowing the currently selected Pattern to repeat.
 - An independent timing division and loop length for every lane.
-- Per-step velocity, adjusted with the mouse wheel over an active step.
+- Per-step velocity, adjusted by five with the mouse wheel over an active step
+  or by one while Shift is held.
+- Shift+mouse-wheel fine adjustment for every knob and fader, including exact
+  one-step Sequencer LOOP editing.
 - Pattern length from 1 to 16 bars, with switchable 1-, 2- or 4-bar views.
 - Horizontal bar scrolling for longer patterns.
 - Shorter lane loops repeat as dimmed ghost steps to distinguish them from the

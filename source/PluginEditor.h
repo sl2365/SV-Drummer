@@ -8,6 +8,19 @@
 
 #include "PluginProcessor.h"
 
+class SVDrummerFineWheelSlider : public juce::Slider
+{
+public:
+    using juce::Slider::Slider;
+
+    void setWheelStep (double newStep) noexcept;
+    void mouseWheelMove (const juce::MouseEvent&,
+                         const juce::MouseWheelDetails&) override;
+
+private:
+    double wheelStep = 0.0;
+};
+
 class SVDrummerBrowserPanel;
 class SVDrummerLookAndFeel;
 class SVDrummerPadComponent;
@@ -28,6 +41,15 @@ public:
     void resized() override;
 
 private:
+    class ZoomHitButton final : public juce::Button
+    {
+    public:
+        ZoomHitButton() : juce::Button ("Zoom") {}
+
+    private:
+        void paintButton (juce::Graphics&, bool, bool) override {}
+    };
+
     void timerCallback() override;
     void showSequencerView();
     void showPadSettings (int padIndex);
@@ -39,7 +61,9 @@ private:
     void showPadVolumeTooltip (juce::Point<int> screenPosition,
                                const juce::String& text);
     int loadSavedZoomPercent() const;
-    juce::Result saveZoomSetting() const;
+    void showZoomMenu();
+    void setZoomPercent (int percent);
+    void updateZoomLimits();
     juce::Result saveAllSettings();
     void handleLibraryLoadCompleted();
     void offerToRelinkMissingSamples();
@@ -47,6 +71,7 @@ private:
 
     SVDrummerAudioProcessor& processor;
     std::unique_ptr<SVDrummerLookAndFeel> lookAndFeel;
+    std::unique_ptr<SVDrummerLookAndFeel> zoomMenuLookAndFeel;
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     std::unique_ptr<SVDrummerTransientTooltip> padVolumeTooltip;
     juce::Image logoImage;
@@ -66,15 +91,16 @@ private:
     std::unique_ptr<juce::Button> padAutoFocusButton;
     juce::Label swingLabel;
     juce::Label swingValueLabel;
-    juce::Slider swingSlider;
+    SVDrummerFineWheelSlider swingSlider;
     juce::Label masterVolumeLabel;
-    juce::Slider masterVolumeSlider;
+    SVDrummerFineWheelSlider masterVolumeSlider;
+    ZoomHitButton logoHitArea;
     bool updatingSwing = false;
     bool updatingMasterVolume = false;
     int activeView = 0;
     bool browserVisible = true;
     bool initialLayoutComplete = false;
-    bool zoomSavePending = false;
+    bool zoomMenuOpen = false;
     float uiScale = 1.0f;
     float uiOffsetX = 0.0f;
     float uiOffsetY = 0.0f;

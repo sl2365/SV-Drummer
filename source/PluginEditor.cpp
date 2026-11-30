@@ -9,6 +9,75 @@
 #include <utility>
 #include <vector>
 
+void SVDrummerFineWheelSlider::setWheelStep (double newStep) noexcept
+{
+    wheelStep = juce::jmax (0.0, newStep);
+}
+
+void SVDrummerFineWheelSlider::mouseWheelMove (
+    const juce::MouseEvent& event,
+    const juce::MouseWheelDetails& wheel)
+{
+    double movement = std::abs (wheel.deltaX) > std::abs (wheel.deltaY)
+                        ? -static_cast<double> (wheel.deltaX)
+                        : static_cast<double> (wheel.deltaY);
+
+    if (wheel.isReversed)
+        movement = -movement;
+
+    if (! isEnabled() || movement == 0.0)
+    {
+        juce::Slider::mouseWheelMove (event, wheel);
+        return;
+    }
+
+    if (event.mods.isShiftDown())
+    {
+        const auto range = getNormalisableRange();
+        double fineStep = getInterval();
+
+        if (fineStep <= 0.0)
+            fineStep = wheelStep > 0.0
+                         ? wheelStep * 0.1
+                         : (getMaximum() - getMinimum()) * 0.001;
+
+        if (fineStep <= 0.0)
+            return;
+
+        const double currentValue = getValue();
+        const double direction = movement > 0.0 ? 1.0 : -1.0;
+        double newValue = currentValue;
+
+        // Custom ranges can quantise values without publishing an interval.
+        // Increase the candidate only until it reaches the next legal value.
+        for (int attempt = 0; attempt < 12; ++attempt)
+        {
+            newValue = range.snapToLegalValue (
+                juce::jlimit (getMinimum(), getMaximum(),
+                              currentValue + direction * fineStep));
+
+            if (newValue != currentValue)
+                break;
+
+            fineStep *= 2.0;
+        }
+
+        if (newValue != currentValue)
+            setValue (newValue, juce::sendNotificationSync);
+
+        return;
+    }
+
+    if (wheelStep > 0.0)
+    {
+        setValue (getValue() + (movement > 0.0 ? wheelStep : -wheelStep),
+                  juce::sendNotificationSync);
+        return;
+    }
+
+    juce::Slider::mouseWheelMove (event, wheel);
+}
+
 namespace
 {
 const juce::Colour backgroundColour (0xff111316);
@@ -272,7 +341,8 @@ bool isSupportedPath (const juce::String& path)
 class SVDrummerLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    SVDrummerLookAndFeel()
+    explicit SVDrummerLookAndFeel (bool useCompactPopup = false)
+        : compactPopupStyle (useCompactPopup)
     {
         setColour (juce::Label::textColourId, textColour);
         setColour (juce::Label::textWhenEditingColourId, textColour);
@@ -285,6 +355,61 @@ public:
         setColour (juce::ScrollBar::backgroundColourId, panelColour);
         setColour (juce::ScrollBar::trackColourId, raisedPanelColour.darker (0.28f));
         setColour (juce::ScrollBar::thumbColourId, juce::Colour (0xff3c9fc1));
+    }
+
+    juce::Font getPopupMenuFont() override
+    {
+        auto font = juce::LookAndFeel_V4::getPopupMenuFont();
+
+        if (compactPopupStyle)
+            font.setHeight (juce::jmax (9.0f, font.getHeight() - 1.5f));
+
+        return font;
+    }
+
+    void drawPopupMenuItem (juce::Graphics& g,
+                            const juce::Rectangle<int>& area,
+                            bool isSeparator,
+                            bool isActive,
+                            bool isHighlighted,
+                            bool isTicked,
+                            bool hasSubMenu,
+                            const juce::String& itemText,
+                            const juce::String& shortcutKeyText,
+                            const juce::Drawable* icon,
+                            const juce::Colour* itemTextColour) override
+    {
+        if (! compactPopupStyle)
+        {
+            juce::LookAndFeel_V4::drawPopupMenuItem (
+                g, area, isSeparator, isActive, isHighlighted, isTicked,
+                hasSubMenu, itemText, shortcutKeyText, icon,
+                itemTextColour);
+            return;
+        }
+
+        const auto zoomItemTextColour = knobValueColour;
+        juce::LookAndFeel_V4::drawPopupMenuItem (
+            g, area.withTrimmedLeft (3).withTrimmedRight (3),
+            isSeparator, isActive, isHighlighted, isTicked,
+            hasSubMenu, itemText, shortcutKeyText, icon,
+            &zoomItemTextColour);
+    }
+
+    void drawPopupMenuBackground (juce::Graphics& g,
+                                  int width,
+                                  int height) override
+    {
+        if (! compactPopupStyle)
+        {
+            juce::LookAndFeel_V4::drawPopupMenuBackground (
+                g, width, height);
+            return;
+        }
+
+        g.fillAll (juce::Colour (0xff14181d));
+        g.setColour (juce::Colour (0xff5fa3d1));
+        g.drawRect (0, 0, width, height, 2);
     }
 
     juce::Label* createSliderTextBox (juce::Slider& slider) override
@@ -696,6 +821,9 @@ public:
                     centre.y - std::cos (angle) * radius * 0.58f,
                     2.0f);
     }
+
+private:
+    bool compactPopupStyle = false;
 };
 
 class SVDrummerIconButton final : public juce::Button
@@ -968,35 +1096,12 @@ private:
     bool attention = false;
 };
 
-class SVDrummerEnvelopeSlider final : public juce::Slider
+class SVDrummerEnvelopeSlider final : public SVDrummerFineWheelSlider
 {
 public:
-    void setWheelStep (double newStep) noexcept
+    SVDrummerEnvelopeSlider()
     {
-        wheelStep = juce::jmax (0.0, newStep);
-    }
-
-    void mouseWheelMove (const juce::MouseEvent& event,
-                         const juce::MouseWheelDetails& wheel) override
-    {
-        if (! isEnabled() || wheelStep <= 0.0)
-        {
-            juce::Slider::mouseWheelMove (event, wheel);
-            return;
-        }
-
-        double movement = std::abs (wheel.deltaX) > std::abs (wheel.deltaY)
-                            ? -static_cast<double> (wheel.deltaX)
-                            : static_cast<double> (wheel.deltaY);
-
-        if (wheel.isReversed)
-            movement = -movement;
-
-        if (movement == 0.0)
-            return;
-
-        setValue (getValue() + (movement > 0.0 ? wheelStep : -wheelStep),
-                  juce::sendNotificationSync);
+        setWheelStep (1.0);
     }
 
     void lookAndFeelChanged() override
@@ -1048,8 +1153,6 @@ private:
             }
         }
     }
-
-    double wheelStep = 1.0;
 };
 
 class SVDrummerLedButton final : public juce::Button
@@ -3078,10 +3181,11 @@ public:
         }
         else
         {
+            const float wheelStep = event.mods.isShiftDown() ? 0.1f : 0.5f;
             processor.setPadVolumeDb (
                 padIndex,
                 processor.getPadVolumeDb (padIndex)
-                    + (wheel.deltaY > 0.0f ? 0.5f : -0.5f));
+                    + (wheel.deltaY > 0.0f ? wheelStep : -wheelStep));
 
             if (onVolumeAdjusted)
                 onVolumeAdjusted (
@@ -6258,10 +6362,10 @@ private:
     SVDrummerAudioProcessor& processor;
     const int padIndex;
     const juce::Colour accent;
-    juce::Slider volumeFader;
-    juce::Slider panFader;
-    juce::Slider delaySendFader;
-    juce::Slider reverbSendFader;
+    SVDrummerFineWheelSlider volumeFader;
+    SVDrummerFineWheelSlider panFader;
+    SVDrummerFineWheelSlider delaySendFader;
+    SVDrummerFineWheelSlider reverbSendFader;
     juce::Label volumeLabel;
     juce::Label panLabel;
     juce::Label delaySendLabel;
@@ -7984,8 +8088,10 @@ public:
         if (currentVelocity <= 0)
             return;
 
+        const int wheelStep = event.mods.isShiftDown() ? 1 : 5;
         const int newVelocity = juce::jlimit (
-            1, 127, currentVelocity + (wheel.deltaY > 0.0f ? 5 : -5));
+            1, 127,
+            currentVelocity + (wheel.deltaY > 0.0f ? wheelStep : -wheelStep));
         processor.setSequenceStepVelocity (lane, dataStep, newVelocity);
         lastDrawVelocity = newVelocity;
         selectLane (lane);
@@ -8995,23 +9101,23 @@ private:
     juce::Label syncModeLabel;
     juce::TextButton syncModeButton { "PLAYED" };
     juce::Label lengthLabel;
-    juce::Slider lengthSlider;
+    SVDrummerFineWheelSlider lengthSlider;
     juce::Label viewLabel;
-    juce::Slider viewSlider;
+    SVDrummerFineWheelSlider viewSlider;
     juce::TextButton laneButton { "LANE 01" };
     juce::Label divisionLabel;
-    juce::Slider divisionSlider;
+    SVDrummerFineWheelSlider divisionSlider;
     juce::Label loopLabel;
-    juce::Slider loopLengthSlider;
+    SVDrummerFineWheelSlider loopLengthSlider;
     juce::Label nudgeLabel;
     juce::TextButton nudgeLeftButton { "<" };
     juce::TextButton nudgeRightButton { ">" };
     juce::Label padVolumeLabel;
-    juce::Slider padVolumeSlider;
+    SVDrummerFineWheelSlider padVolumeSlider;
     juce::Label padPanLabel;
-    juce::Slider padPanSlider;
+    SVDrummerFineWheelSlider padPanSlider;
     juce::Label padTuneLabel;
-    juce::Slider padTuneSlider;
+    SVDrummerFineWheelSlider padTuneSlider;
     juce::Label padPlaybackModeLabel;
     juce::TextButton padPlaybackModeButton { "TRIGGER" };
     juce::TextButton patternMenuButton { "MENU" };
@@ -9061,6 +9167,7 @@ SVDrummerAudioProcessorEditor::SVDrummerAudioProcessorEditor (
     : AudioProcessorEditor (&owner), processor (owner)
 {
     lookAndFeel = std::make_unique<SVDrummerLookAndFeel>();
+    zoomMenuLookAndFeel = std::make_unique<SVDrummerLookAndFeel> (true);
     setLookAndFeel (lookAndFeel.get());
     tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 650);
     padVolumeTooltip = std::make_unique<SVDrummerTransientTooltip>();
@@ -9069,6 +9176,13 @@ SVDrummerAudioProcessorEditor::SVDrummerAudioProcessorEditor (
 
     logoImage = juce::ImageFileFormat::loadFrom (
         BinaryData::logo_png, BinaryData::logo_pngSize);
+    logoHitArea.setName ("Zoom");
+    logoHitArea.setTooltip ("Choose the interface zoom percentage");
+    logoHitArea.setInterceptsMouseClicks (true, false);
+    logoHitArea.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    logoHitArea.setTriggeredOnMouseDown (false);
+    logoHitArea.onClick = [this] { showZoomMenu(); };
+    addAndMakeVisible (logoHitArea);
 
     swingLabel.setText ("SWING", juce::dontSendNotification);
     swingLabel.setJustificationType (juce::Justification::centredRight);
@@ -9156,7 +9270,7 @@ SVDrummerAudioProcessorEditor::SVDrummerAudioProcessorEditor (
         [this] { return saveAllSettings(); },
         [this]
         {
-            return zoomSavePending || processor.hasUnsavedPortableChanges();
+            return processor.hasUnsavedPortableChanges();
         },
         [this] { handleLibraryLoadCompleted(); });
     browserVisible = processor.isEditorBrowserVisible();
@@ -9270,20 +9384,13 @@ SVDrummerAudioProcessorEditor::SVDrummerAudioProcessorEditor (
 
     const int editorDesignWidth = getEditorDesignWidth (browserVisible);
     setResizable (true, true);
-    setResizeLimits (editorDesignWidth * 3 / 4,
-                     baseEditorHeight * 3 / 4,
-                     editorDesignWidth * 2,
-                     baseEditorHeight * 2);
-    getConstrainer()->setFixedAspectRatio (
-        static_cast<double> (editorDesignWidth)
-            / static_cast<double> (baseEditorHeight));
-    initialLayoutComplete = true;
+    updateZoomLimits();
     const int savedZoom = loadSavedZoomPercent();
     setSize (juce::roundToInt (static_cast<double> (editorDesignWidth)
                                * static_cast<double> (savedZoom) / 100.0),
              juce::roundToInt (static_cast<double> (baseEditorHeight)
                                * static_cast<double> (savedZoom) / 100.0));
-    zoomSavePending = false;
+    initialLayoutComplete = true;
     startTimerHz (20);
 }
 
@@ -9292,8 +9399,8 @@ SVDrummerAudioProcessorEditor::~SVDrummerAudioProcessorEditor()
     stopTimer();
     browserPanel->saveUiState();
 
-    if (zoomSavePending)
-        saveZoomSetting();
+    if (zoomMenuOpen)
+        juce::PopupMenu::dismissAllActiveMenus();
 
     masterVolumeSlider.setLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
@@ -9350,6 +9457,29 @@ void SVDrummerAudioProcessorEditor::resized()
                  - static_cast<float> (editorDesignWidth) * uiScale) * 0.5f;
     uiOffsetY = (static_cast<float> (getHeight())
                  - static_cast<float> (baseEditorHeight) * uiScale) * 0.5f;
+
+    if (initialLayoutComplete)
+        processor.setEditorZoomPercent (juce::jlimit (
+            75, 300, juce::roundToInt (uiScale * 100.0f)));
+
+    const auto logoArea = juce::Rectangle<int> (10, 10, 193, 42);
+    if (logoImage.isValid())
+    {
+        const juce::RectanglePlacement placement (
+            juce::RectanglePlacement::centred
+                | juce::RectanglePlacement::onlyReduceInSize);
+        const auto sourceArea = juce::Rectangle<float> (
+            0.0f, 0.0f,
+            static_cast<float> (logoImage.getWidth()),
+            static_cast<float> (logoImage.getHeight()));
+        logoHitArea.setBounds (placement.appliedTo (
+            sourceArea, logoArea.toFloat()).getSmallestIntegerContainer()
+                .getIntersection (logoArea));
+    }
+    else
+    {
+        logoHitArea.setBounds (logoArea);
+    }
 
     auto area = juce::Rectangle<int> (
                     0, 0, editorDesignWidth, baseEditorHeight).reduced (10);
@@ -9442,16 +9572,23 @@ void SVDrummerAudioProcessorEditor::resized()
     swingSlider.setTransform (transform);
     masterVolumeLabel.setTransform (transform);
     masterVolumeSlider.setTransform (transform);
+    logoHitArea.setTransform (transform);
     sequencerPanel->setTransform (transform);
     padSettingsPanel->setTransform (transform);
     globalFxPanel->setTransform (transform);
 
-    if (initialLayoutComplete)
-        zoomSavePending = true;
 }
 
 void SVDrummerAudioProcessorEditor::timerCallback()
 {
+    const int editorDesignWidth = getEditorDesignWidth (browserVisible);
+    const int currentZoom = juce::roundToInt (
+        100.0f * static_cast<float> (getWidth())
+        / static_cast<float> (editorDesignWidth));
+
+    if (processor.getEditorZoomPercent() != currentZoom)
+        setZoomPercent (processor.getEditorZoomPercent());
+
     updatingSwing = true;
     swingSlider.setValue (processor.getSequencerSwing(),
                           juce::dontSendNotification);
@@ -9483,9 +9620,7 @@ void SVDrummerAudioProcessorEditor::timerCallback()
             if (triggeredPad >= 0
                 && triggeredPad < SVDrummerAudioProcessor::numberOfPads)
             {
-                if (activeView == 1)
-                    sequencerPanel->setSelectedLane (triggeredPad);
-
+                sequencerPanel->setSelectedLane (triggeredPad);
                 padSettingsPanel->setPadIndex (triggeredPad);
                 updatePadSelection (triggeredPad);
             }
@@ -9555,31 +9690,86 @@ int SVDrummerAudioProcessorEditor::loadSavedZoomPercent() const
     return processor.getEditorZoomPercent();
 }
 
-juce::Result SVDrummerAudioProcessorEditor::saveZoomSetting() const
+void SVDrummerAudioProcessorEditor::updateZoomLimits()
 {
-    if (getWidth() <= 0)
-        return juce::Result::fail ("The GUI zoom value is unavailable.");
+    const int editorDesignWidth = getEditorDesignWidth (browserVisible);
 
-    const int zoomPercent = juce::jlimit (
-        75, 200, juce::roundToInt (static_cast<double> (uiScale) * 100.0));
-    processor.setEditorZoomPercent (zoomPercent);
-    return processor.saveEditorZoomNow();
+    if (auto* editorConstrainer = getConstrainer())
+        editorConstrainer->setFixedAspectRatio (
+            static_cast<double> (editorDesignWidth)
+                / static_cast<double> (baseEditorHeight));
+
+    setResizeLimits (juce::roundToInt (editorDesignWidth * 0.75f),
+                     juce::roundToInt (baseEditorHeight * 0.75f),
+                     editorDesignWidth * 3,
+                     baseEditorHeight * 3);
+}
+
+void SVDrummerAudioProcessorEditor::setZoomPercent (int percent)
+{
+    processor.setEditorZoomPercent (percent);
+    const auto scale = static_cast<double> (
+        processor.getEditorZoomPercent()) / 100.0;
+    const int editorDesignWidth = getEditorDesignWidth (browserVisible);
+    setSize (juce::roundToInt (static_cast<double> (editorDesignWidth)
+                               * scale),
+             juce::roundToInt (static_cast<double> (baseEditorHeight)
+                               * scale));
+}
+
+void SVDrummerAudioProcessorEditor::showZoomMenu()
+{
+    if (zoomMenuOpen)
+    {
+        juce::PopupMenu::dismissAllActiveMenus();
+        return;
+    }
+
+    zoomMenuOpen = true;
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (zoomMenuLookAndFeel.get());
+    menu.addSectionHeader ("GUI Zoom");
+
+    const int editorDesignWidth = getEditorDesignWidth (browserVisible);
+    const int current = juce::roundToInt (
+        100.0f * static_cast<float> (getWidth())
+        / static_cast<float> (editorDesignWidth));
+
+    for (int percent = 75; percent <= 300; percent += 25)
+        menu.addItem (percent, juce::String (percent) + "%", true,
+                      percent == current);
+
+    menu.addSeparator();
+    menu.addItem (1001, "Set as Default");
+
+    const juce::Component::SafePointer<SVDrummerAudioProcessorEditor>
+        safeThis (this);
+    menu.showMenuAsync (
+        juce::PopupMenu::Options()
+            .withTargetComponent (&logoHitArea)
+            .withTargetScreenArea (logoHitArea.getScreenBounds())
+            .withPreferredPopupDirection (
+                juce::PopupMenu::Options::PopupDirection::downwards)
+            .withMinimumWidth (75)
+            .withMaximumNumColumns (1)
+            .withStandardItemHeight (19),
+        [safeThis] (int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            safeThis->zoomMenuOpen = false;
+
+            if (result >= 75 && result <= 300)
+                safeThis->setZoomPercent (result);
+            else if (result == 1001)
+                safeThis->processor.saveEditorZoomAsDefault();
+        });
 }
 
 juce::Result SVDrummerAudioProcessorEditor::saveAllSettings()
 {
-    const auto portableResult = processor.savePortableSettingsNow();
-
-    if (portableResult.failed())
-        return portableResult;
-
-    const auto zoomResult = saveZoomSetting();
-
-    if (zoomResult.failed())
-        return zoomResult;
-
-    zoomSavePending = false;
-    return juce::Result::ok();
+    return processor.savePortableSettingsNow();
 }
 
 void SVDrummerAudioProcessorEditor::setBrowserVisible (bool shouldShow)
@@ -9600,13 +9790,7 @@ void SVDrummerAudioProcessorEditor::setBrowserVisible (bool shouldShow)
                                         : "Show Browser");
 
     const int editorDesignWidth = getEditorDesignWidth (browserVisible);
-    setResizeLimits (editorDesignWidth * 3 / 4,
-                     baseEditorHeight * 3 / 4,
-                     editorDesignWidth * 2,
-                     baseEditorHeight * 2);
-    getConstrainer()->setFixedAspectRatio (
-        static_cast<double> (editorDesignWidth)
-            / static_cast<double> (baseEditorHeight));
+    updateZoomLimits();
     setSize (juce::roundToInt (
                  static_cast<double> (editorDesignWidth) * currentScale),
              juce::roundToInt (

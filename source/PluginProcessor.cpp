@@ -9546,16 +9546,17 @@ juce::Result SVDrummerAudioProcessor::savePortableSettingsNow()
 
 int SVDrummerAudioProcessor::getEditorZoomPercent() const noexcept
 {
-    return juce::jlimit (75, 200, editorZoomPercent.load());
+    return juce::jlimit (75, 300, editorZoomPercent.load());
 }
 
 void SVDrummerAudioProcessor::setEditorZoomPercent (int zoomPercent) noexcept
 {
-    editorZoomPercent.store (juce::jlimit (75, 200, zoomPercent));
+    editorZoomPercent.store (juce::jlimit (75, 300, zoomPercent));
 }
 
-juce::Result SVDrummerAudioProcessor::saveEditorZoomNow()
+juce::Result SVDrummerAudioProcessor::saveEditorZoomAsDefault()
 {
+    defaultEditorZoomPercent.store (getEditorZoomPercent());
     return savePortableSettings();
 }
 
@@ -9583,7 +9584,8 @@ juce::Result SVDrummerAudioProcessor::savePortableSettings()
     lines.add ("; Paths under the active portable SV-Drummer_Data or Data folder are stored relative to the plug-in.");
     lines.add (juce::String());
     lines.add ("[GUI]");
-    lines.add ("ZoomPercent=" + juce::String (getEditorZoomPercent()));
+    lines.add ("ZoomPercent=" + juce::String (juce::jlimit (
+        75, 300, defaultEditorZoomPercent.load())));
     lines.add ("BrowserVisible="
                + juce::String (isEditorBrowserVisible() ? 1 : 0));
     lines.add ("PadAutoFocus="
@@ -9655,9 +9657,10 @@ void SVDrummerAudioProcessor::loadPortableSettings()
     }
 
     const auto storedZoom = guiValues.getValue ("ZoomPercent", {});
-
-    editorZoomPercent.store (juce::jlimit (
-        75, 200, storedZoom.isNotEmpty() ? storedZoom.getIntValue() : 100));
+    const int defaultZoom = juce::jlimit (
+        75, 300, storedZoom.isNotEmpty() ? storedZoom.getIntValue() : 100);
+    defaultEditorZoomPercent.store (defaultZoom);
+    editorZoomPercent.store (defaultZoom);
     editorBrowserVisible.store (
         guiValues.getValue ("BrowserVisible", "1").getIntValue() != 0);
     editorPadAutoFocusEnabled.store (
@@ -9689,8 +9692,9 @@ void SVDrummerAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     captureCurrentPattern();
     juce::XmlElement state ("SVDRUMMER_STATE");
-    state.setAttribute ("version", "1.20.2");
+    state.setAttribute ("version", "1.20.5");
     state.setAttribute ("markerSnap", isSampleMarkerSnapEnabled());
+    state.setAttribute ("editorZoomPercent", getEditorZoomPercent());
 
     {
         const juce::ScopedLock lock (stateLock);
@@ -9871,6 +9875,8 @@ void SVDrummerAudioProcessor::setStateInformation (const void* data, int sizeInB
 
     sampleMarkerSnapEnabled.store (
         state->getBoolAttribute ("markerSnap", false));
+    setEditorZoomPercent (state->getIntAttribute (
+        "editorZoomPercent", getEditorZoomPercent()));
 
     {
         const juce::ScopedLock lock (stateLock);
